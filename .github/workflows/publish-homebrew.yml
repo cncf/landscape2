@@ -1,0 +1,131 @@
+name: Publish Homebrew Formula
+
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+
+# This workflow authenticates to the tap with HOMEBREW_TAP_TOKEN and needs no
+# GITHUB_TOKEN permissions
+permissions: {}
+
+jobs:
+  publish-homebrew-formula:
+    runs-on: ubuntu-latest
+    env:
+      COMMIT_AUTHOR_EMAIL: landscape2@landscape2.io
+      COMMIT_AUTHOR_NAME: landscape2
+      TAP_REPO: cncf/homebrew-landscape2
+    steps:
+      - name: Checkout Homebrew tap
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: true
+          repository: ${{ env.TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
+      - name: Fetch release plan
+        uses: actions/download-artifact@v8
+        with:
+          name: artifacts-plan-dist-manifest
+          path: ${{ runner.temp }}/homebrew-artifacts
+
+      - name: Fetch homebrew formulae
+        uses: actions/download-artifact@v8
+        with:
+          name: artifacts-build-global
+          path: ${{ runner.temp }}/homebrew-artifacts
+
+      - name: Open pull request for formula updates
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "${COMMIT_AUTHOR_NAME}"
+          git config user.email "${COMMIT_AUTHOR_EMAIL}"
+
+          export PATH="/home/linuxbrew/.linuxbrew/bin:${PATH}"
+          brew update || true
+
+          base_branch=$(git rev-parse --abbrev-ref HEAD)
+
+          formulae=$(jq -r '
+            .releases[]
+            | .app_version as $version
+            | .artifacts[]
+            | select(endswith(".rb"))
+            | [., $version]
+            | @tsv
+          ' "${RUNNER_TEMP}/homebrew-artifacts/plan-dist-manifest.json")
+
+          if [ -z "${formulae}" ]; then
+            echo "No Homebrew formulae found in release plan." >&2
+            exit 1
+          fi
+
+          while IFS=$'\t' read -r filename version; do
+            name="${filename%.rb}"
+            branch="${name}-${version}"
+
+            merged_pr=$(gh pr list \
+              --repo "${TAP_REPO}" \
+              --base "${base_branch}" \
+              --head "${branch}" \
+              --state merged \
+              --json isCrossRepository,url \
+              --jq '[.[] | select(.isCrossRepository | not)][0].url // empty')
+            if [ -n "${merged_pr}" ]; then
+              echo "Release PR already merged (${merged_pr}); skipping."
+              continue
+            fi
+
+            remote_branch=$(git ls-remote --heads origin "refs/heads/${branch}")
+            if [ -n "${remote_branch}" ]; then
+              git fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}"
+              git checkout -B "${branch}" "origin/${branch}"
+            else
+              git checkout -B "${branch}" "${base_branch}"
+            fi
+
+            mkdir -p Formula
+            cp "${RUNNER_TEMP}/homebrew-artifacts/${filename}" "Formula/${filename}"
+
+            # Avoid reformatting user-provided metadata such as homepage and description
+            brew style --except-cops FormulaAudit/Homepage,FormulaAudit/Desc,FormulaAuditStrict --fix "Formula/${filename}" || true
+
+            git add "Formula/${filename}"
+            if git diff --cached --quiet; then
+              echo "No changes to Formula/${filename} on ${branch}."
+            else
+              git commit -s -m "${name} ${version}"
+              git push origin "HEAD:refs/heads/${branch}"
+            fi
+
+            existing_pr=$(gh pr list \
+              --repo "${TAP_REPO}" \
+              --base "${base_branch}" \
+              --head "${branch}" \
+              --state open \
+              --json isCrossRepository,url \
+              --jq '[.[] | select(.isCrossRepository | not)][0].url // empty')
+            if [ -n "${existing_pr}" ]; then
+              echo "Pull request already open: ${existing_pr}"
+              continue
+            fi
+
+            if git diff --quiet "${base_branch}" HEAD -- "Formula/${filename}"; then
+              echo "Formula/${filename} matches ${base_branch}; skipping PR."
+              continue
+            fi
+
+            gh pr create \
+              --repo "${TAP_REPO}" \
+              --base "${base_branch}" \
+              --head "${branch}" \
+              --title "${name} ${version}" \
+              --body "Update Homebrew formula for ${name} ${version}."
+          done <<< "${formulae}"
