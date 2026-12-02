@@ -30,7 +30,7 @@ csv = "1.4.0"
 deadpool = "0.13.1"
 dirs = "7.0.0"
 futures = "0.3.34"
-gloo-net = { version = "0.7.0", default-features = false, features = ["http", "json"] }
+gloo-net = { version = "0.8.0", default-features = false, features = ["http", "json"] }
 headless_chrome = "1.0.22"
 hex = "0.4.3"
 imagesize = "0.15.0"
@@ -45,7 +45,7 @@ mockito = "1.7.2"
 octorust = "0.10.0"
 parse_link_header = "0.4.1"
 pretty_assertions = "1.4.1"
-qrcode = "0.14.1"
+qrcode = "0.15.0"
 rand = "0.10.3"
 regex = "1.13.1"
 reqwest = { version = "0.12.28", features = ["json", "native-tls-vendored"] } # do-not-upgrade: octorust 0.10 uses 0.12
