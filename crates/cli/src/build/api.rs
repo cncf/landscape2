@@ -604,7 +604,7 @@ fn count_to_json(count: usize) -> String {
 /// Return the landscape site url: the url provided followed by the base path,
 /// unless the url already ends with it. The result has no trailing slash, so
 /// site relative paths can be appended after a `/`.
-fn site_url(url: &str, base_path: Option<&str>) -> String {
+pub(crate) fn site_url(url: &str, base_path: Option<&str>) -> String {
     let url = url.trim_end_matches('/');
     match base_path.map(|base_path| base_path.trim_matches('/')) {
         Some(base_path) if !base_path.is_empty() && !url.ends_with(&format!("/{base_path}")) => {

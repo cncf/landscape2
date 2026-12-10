@@ -1,4 +1,5 @@
 import { render, screen, within } from '@solidjs/testing-library';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { createItem } from '../../../test-utils';
@@ -158,6 +159,29 @@ describe('ItemModalContent', () => {
 
     expect(screen.queryByRole('heading', { name: 'Parent project' })).not.toBeInTheDocument();
   });
+
+  it('shows "Presentation view" in options only for projects when not hidden', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderContent(createItem({ id: 'proj-1', maturity: 'graduated' }), { basePath: '/sub' });
+    await user.click(screen.getByRole('button', { name: 'Item options' }));
+    expect(screen.getByRole('link', { name: 'Presentation view' })).toHaveAttribute(
+      'href',
+      '/sub/kiosk.html?item=proj-1&presentation=1'
+    );
+    unmount();
+
+    const { unmount: unmountNonProject } = renderContent(createItem({ id: 'non-proj' }), { basePath: '/sub' });
+    await user.click(screen.getByRole('button', { name: 'Item options' }));
+    expect(screen.queryByRole('link', { name: 'Presentation view' })).not.toBeInTheDocument();
+    unmountNonProject();
+
+    renderContent(createItem({ id: 'proj-1', maturity: 'graduated' }), {
+      basePath: '/sub',
+      hidePresentationView: true,
+    });
+    await user.click(screen.getByRole('button', { name: 'Item options' }));
+    expect(screen.queryByRole('link', { name: 'Presentation view' })).not.toBeInTheDocument();
+  });
 });
 
 // Helpers.
@@ -168,5 +192,10 @@ const getSection = (title: string): HTMLElement => screen.getByRole('heading', {
 /** Renders the desktop item modal content of an item for the CNCF foundation. */
 const renderContent = (
   item: Item,
-  props: { hideOrganizationSection?: boolean; parentInfo?: Item } = {}
+  props: {
+    basePath?: string;
+    hideOrganizationSection?: boolean;
+    hidePresentationView?: boolean;
+    parentInfo?: Item;
+  } = {}
 ): ReturnType<typeof render> => render(() => <ItemModalContent item={item} foundation="CNCF" {...props} />);

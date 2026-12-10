@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { render } from '@solidjs/testing-library';
@@ -6,12 +7,15 @@ import { within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  buildQrSvg,
   buildSections,
   escapeHtml,
   formatDate,
   formatNumber,
   getGitHubRepoPath,
   getPrimaryRepository,
+  getProjectDetailUrl,
+  isPresentationMode,
   loadProject,
   renderProject,
   renderStatus,
@@ -393,6 +397,106 @@ describe('kiosk.js', () => {
     const source = readFileSync(path.join(KIOSK_DIR, 'kiosk.js'), 'utf8');
 
     expect(source).not.toMatch(/\{\{|\{%|\{#/);
+  });
+
+  it('qrcode.js contains no Askama delimiters, as kiosk.html includes it as a template', () => {
+    const source = readFileSync(path.join(KIOSK_DIR, 'qrcode.js'), 'utf8');
+
+    expect(source).not.toMatch(/\{\{|\{%|\{#/);
+  });
+});
+
+describe('presentation mode and QR code', () => {
+  const require = createRequire(import.meta.url);
+  const qrcodeFactory = require('../../../../kiosk/qrcode.js');
+
+  beforeEach(() => {
+    vi.stubGlobal('qrcode', qrcodeFactory);
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    document.body.classList.remove('presentation-mode');
+    window.history.replaceState(null, '', '/');
+    vi.unstubAllGlobals();
+  });
+
+  it('builds project detail URLs respecting root and base_path deployments', () => {
+    expect(getProjectDetailUrl('kubernetes', 'https://landscape.cncf.io')).toBe(
+      'https://landscape.cncf.io/?item=kubernetes'
+    );
+    expect(getProjectDetailUrl('kubernetes', 'https://example.com/landscape')).toBe(
+      'https://example.com/landscape/?item=kubernetes'
+    );
+    expect(getProjectDetailUrl('kubernetes', 'https://example.com/landscape/')).toBe(
+      'https://example.com/landscape/?item=kubernetes'
+    );
+    expect(getProjectDetailUrl('item with space', 'https://example.com')).toBe(
+      'https://example.com/?item=item%20with%20space'
+    );
+
+    window.history.replaceState(null, '', '/landscape/kiosk.html?item=kubernetes');
+    expect(getProjectDetailUrl('kubernetes', '')).toBe(`${window.location.origin}/landscape/?item=kubernetes`);
+    expect(getProjectDetailUrl('kubernetes', 'javascript:alert(1)')).toBe(
+      `${window.location.origin}/landscape/?item=kubernetes`
+    );
+  });
+
+  it('generates an SVG QR code for a URL and returns empty when missing or invalid', () => {
+    const svg = buildQrSvg('https://landscape.cncf.io/?item=kubernetes', 'Kubernetes QR');
+
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('viewBox=');
+    expect(svg).toContain('Kubernetes QR');
+    expect(buildQrSvg('')).toBe('');
+
+    vi.stubGlobal('qrcode', undefined);
+    expect(buildQrSvg('https://landscape.cncf.io/?item=kubernetes')).toBe('');
+
+    vi.stubGlobal('qrcode', () => {
+      throw new Error('QR capacity exceeded');
+    });
+    expect(buildQrSvg('https://landscape.cncf.io/?item=kubernetes')).toBe('');
+  });
+
+  it('detects presentation mode from the URL query parameter', () => {
+    window.history.replaceState(null, '', '/kiosk.html?item=item-a');
+    expect(isPresentationMode()).toBe(false);
+
+    window.history.replaceState(null, '', '/kiosk.html?item=item-a&presentation=1');
+    expect(isPresentationMode()).toBe(true);
+
+    window.history.replaceState(null, '', '/kiosk.html?item=item-a&presentation=true');
+    expect(isPresentationMode()).toBe(true);
+  });
+
+  it('renders presentation mode, QR card, toggle, and print button', () => {
+    window.history.replaceState(null, '', '/kiosk.html?item=item-a&presentation=1');
+    const printSpy = vi.fn();
+    vi.stubGlobal('print', printSpy);
+    const root = createRoot();
+
+    renderProject(root, createProject({ id: 'item-a', name: 'Item A', maturity: 'graduated' }), {
+      foundation: 'CNCF',
+      url: 'https://example.com/landscape',
+    });
+
+    const shell = root.querySelector('.shell');
+    expect(shell).toHaveClass('is-presentation');
+    expect(document.body).toHaveClass('presentation-mode');
+    expect(within(root).getByLabelText('Project QR code')).toHaveTextContent(
+      'https://example.com/landscape/?item=item-a'
+    );
+
+    const toggleBtn = within(root).getByRole('button', { name: 'Standard view' });
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'true');
+    toggleBtn.click();
+    expect(shell).not.toHaveClass('is-presentation');
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(window.location.search).toBe('?item=item-a');
+
+    within(root).getByRole('button', { name: 'Print / Save PDF' }).click();
+    expect(printSpy).toHaveBeenCalledOnce();
   });
 });
 

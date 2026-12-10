@@ -28,6 +28,7 @@ interface Props {
   item: Item;
   basePath?: string;
   hideOrganizationSection?: boolean;
+  hidePresentationView?: boolean;
   parentInfo?: Item;
 }
 
@@ -87,7 +88,12 @@ export const ItemModalContent = (props: Props) => {
     <>
       {/* The base path is empty when the landscape is served from the root */}
       <Show when={props.basePath !== undefined}>
-        <ItemDropdown itemId={props.item.id} foundation={props.foundation} basePath={props.basePath!} />
+        <ItemDropdown
+          itemId={props.item.id}
+          foundation={props.foundation}
+          basePath={props.basePath!}
+          showPresentationView={!props.hidePresentationView && Boolean(props.item.maturity)}
+        />
       </Show>
       <div class="d-flex flex-column p-3">
         <div class="d-flex flex-row align-items-center">

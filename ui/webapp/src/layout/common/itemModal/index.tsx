@@ -13,6 +13,7 @@ import { createMemo, Match, Show, Switch } from 'solid-js';
 import { BASE_PATH, FOUNDATION, HIDE_ORGANIZATION_SECTION_IN_PROJECTS, ITEM_VIEW } from '../../../data';
 import { Item } from '../../../types';
 import itemsDataGetter from '../../../utils/itemsDataGetter';
+import overlayData from '../../../utils/overlayData';
 import { useActiveItemId, useUpdateActiveItemId } from '../../stores/activeItem';
 import { useFullDataReady, useFullDataStatus } from '../../stores/fullData';
 import { useEventVisibleContent } from '../../stores/upcomingEvent';
@@ -90,6 +91,7 @@ const ItemModal = () => {
                   basePath={BASE_PATH}
                   parentInfo={parentInfo()}
                   hideOrganizationSection={HIDE_ORGANIZATION_SECTION_IN_PROJECTS}
+                  hidePresentationView={overlayData.isActiveOverlay()}
                 />
               </Show>
             )}

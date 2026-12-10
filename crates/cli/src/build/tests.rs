@@ -537,12 +537,26 @@ fn test_render_kiosk_html_inlines_script_and_config() {
     )
     .unwrap();
 
-    // Check the kiosk script is inlined and started with the JSON-quoted config
+    // Check the kiosk script and qrcode helper are inlined and started with the JSON-quoted config
     let html = fs::read_to_string(tmp_dir.path().join("kiosk.html")).unwrap();
+    assert!(html.contains("var qrcode = function()"));
     assert!(html.contains("export const startKiosk = (config) =>"));
     assert!(html.contains(
         r#"startKiosk({ url: "https://landscape.example/?a=1\u0026b=2", foundation: "Foundation \"F\"" });"#
     ));
+}
+
+#[test]
+fn test_site_url_handles_base_path_without_duplication() {
+    assert_eq!(api::site_url("https://example.com/", None), "https://example.com");
+    assert_eq!(
+        api::site_url("https://example.com/", Some("/landscape/")),
+        "https://example.com/landscape"
+    );
+    assert_eq!(
+        api::site_url("https://example.com/landscape/", Some("landscape")),
+        "https://example.com/landscape"
+    );
 }
 
 #[test]

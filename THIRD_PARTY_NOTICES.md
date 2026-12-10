@@ -17,3 +17,11 @@ Landscape2 is licensed under the [Apache License 2.0](LICENSE). The following th
 - **Upstream**: <https://github.com/davidjbradshaw/iframe-resizer>.
 
 This script is vendored and updated by hand: Dependabot cannot see it. It is intentionally held on 4.x, the last major version released under the MIT license (v5 is licensed under GPL-3.0 or a commercial license). Host pages must use the matching 4.x parent script, as described in the [README](README.md#resizing-embeds-with-iframe-resizer).
+
+## qrcode-generator
+
+- **Files**: `ui/kiosk/qrcode.js` (inlined into `kiosk.html` in every generated website).
+- **Version**: 1.4.4.
+- **Copyright**: Copyright (c) 2009 Kazuhiko Arase.
+- **License**: MIT. The license notice is kept in the header of the file.
+- **Upstream**: <https://github.com/kazuhikoarase/qrcode-generator>.

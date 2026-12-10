@@ -59,6 +59,7 @@ const RERUN_IF_CHANGED_PATHS: &[&str] = &[
     "../../ui/embed/yarn.lock",
     "../../ui/kiosk/kiosk.html",
     "../../ui/kiosk/kiosk.js",
+    "../../ui/kiosk/qrcode.js",
     "../../ui/webapp/index.html",
     "../../ui/webapp/package.json",
     "../../ui/webapp/public",

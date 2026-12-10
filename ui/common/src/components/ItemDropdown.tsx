@@ -1,4 +1,4 @@
-import { createSignal, createUniqueId } from 'solid-js';
+import { createSignal, createUniqueId, Show } from 'solid-js';
 import { css } from 'solid-styled-components';
 
 import { BANNER_ID } from '../data/data';
@@ -11,6 +11,7 @@ interface Props {
   itemId: string;
   foundation: string;
   basePath: string;
+  showPresentationView?: boolean;
 }
 
 const Wrapper = css`
@@ -95,6 +96,22 @@ export const ItemDropdown = (props: Props) => {
               Get badge
             </button>
           </li>
+          <Show when={props.showPresentationView}>
+            <li>
+              <a
+                class="dropdown-item"
+                href={`${props.basePath}/kiosk.html?item=${encodeURIComponent(props.itemId)}&presentation=1`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVisibleDropdown(false);
+                }}
+              >
+                Presentation view
+              </a>
+            </li>
+          </Show>
         </ul>
       </div>
 

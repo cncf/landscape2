@@ -91,4 +91,23 @@ describe('ItemDropdown', () => {
     expect(screen.getByRole('dialog', { name: 'Badge modal' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Item options' })).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('omits "Presentation view" unless showPresentationView is enabled', async () => {
+    const user = userEvent.setup();
+    render(() => <ItemDropdown itemId="item-1" foundation="CNCF" basePath="" />);
+    await user.click(screen.getByRole('button', { name: 'Item options' }));
+
+    expect(screen.queryByRole('link', { name: 'Presentation view' })).not.toBeInTheDocument();
+  });
+
+  it('renders "Presentation view" linking to kiosk.html with basePath and presentation=1', async () => {
+    const user = userEvent.setup();
+    render(() => <ItemDropdown itemId="item-1" foundation="CNCF" basePath="/landscape" showPresentationView />);
+    await user.click(screen.getByRole('button', { name: 'Item options' }));
+
+    expect(screen.getByRole('link', { name: 'Presentation view' })).toHaveAttribute(
+      'href',
+      '/landscape/kiosk.html?item=item-1&presentation=1'
+    );
+  });
 });

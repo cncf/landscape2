@@ -49,6 +49,60 @@ export const startKiosk = (config) => {
 };
 
 /**
+ * Whether presentation mode is requested in the page URL (`?presentation=1` or `?presentation=true`).
+ *
+ * @returns {boolean}
+ */
+export const isPresentationMode = () => {
+  const value = (new URLSearchParams(window.location.search).get('presentation') || '').trim().toLowerCase();
+  return value === '1' || value === 'true';
+};
+
+/**
+ * Build the Landscape project detail URL (`<site_url>/?item=<id>`) for the QR code,
+ * respecting any configured base path.
+ *
+ * @param {string} itemId Project identifier.
+ * @param {string} [landscapeUrl] Configured Landscape URL (including base path).
+ * @returns {string}
+ */
+export const getProjectDetailUrl = (itemId, landscapeUrl) => {
+  const safeBase = sanitizeUrl(landscapeUrl);
+  const query = `?item=${encodeURIComponent(itemId)}`;
+  if (safeBase) {
+    const normalizedBase = safeBase.endsWith('/') ? safeBase : `${safeBase}/`;
+    return new URL(query, normalizedBase).href;
+  }
+
+  const fallbackBase = new URL('./', window.location.href).href;
+  return new URL(query, fallbackBase).href;
+};
+
+/**
+ * Generate a scalable SVG QR code for the given URL using `qrcode-generator`.
+ * Returns an empty string if the URL is empty or the QR generator is unavailable.
+ *
+ * @param {string} url Target URL to encode.
+ * @param {string} [alt] Accessible label for the QR code SVG.
+ * @returns {string}
+ */
+export const buildQrSvg = (url, alt = 'Project QR code') => {
+  const qrFactory = typeof qrcode === 'function' ? qrcode : globalThis.qrcode;
+  if (!url || typeof qrFactory !== 'function') {
+    return '';
+  }
+
+  try {
+    const qr = qrFactory(0, 'M');
+    qr.addData(url);
+    qr.make();
+    return qr.createSvgTag({ scalable: true, margin: 2, alt });
+  } catch {
+    return '';
+  }
+};
+
+/**
  * Build the link groups shown below the hero card. Links with unsafe or
  * missing urls are dropped, and so are the groups left without links.
  *
@@ -322,9 +376,49 @@ export const renderProject = (root, item, config) => {
     ? `<img class="project-logo" src="${escapeHtml(logoUrl)}" alt="${escapeHtml(name)} logo" loading="eager" />`
     : `<span class="logo-fallback">${escapeHtml(name.charAt(0) || '?')}</span>`;
 
+  // QR code linking to the project's Landscape detail URL
+  const detailUrl = getProjectDetailUrl(String(item.id || ''), config.url);
+  const qrSvg = buildQrSvg(detailUrl, `QR code for ${normalizeText(name)} on ${normalizeText(landscapeName)}`);
+  const qrCardMarkup = qrSvg
+    ? `
+      <aside class="qr-card" aria-label="Project QR code">
+        <div class="qr-box">${qrSvg}</div>
+        <div class="qr-meta">
+          <div class="qr-title">Scan to explore</div>
+          <div class="qr-url">${escapeHtml(detailUrl)}</div>
+        </div>
+      </aside>
+    `
+    : '';
+
+  const presentation = isPresentationMode();
+  const safeLandscapeUrl = sanitizeUrl(config.url) || new URL('./', window.location.href).href;
+  const toolbarMarkup = `
+    <div class="kiosk-toolbar">
+      <a class="toolbar-link" href="${escapeHtml(safeLandscapeUrl)}">&larr; ${escapeHtml(BROWSE_LANDSCAPE_LABEL)}</a>
+      <div class="toolbar-actions">
+        <button
+          type="button"
+          class="toolbar-btn"
+          data-action="toggle-presentation"
+          aria-pressed="${presentation ? 'true' : 'false'}"
+        >
+          ${presentation ? 'Standard view' : 'Presentation view'}
+        </button>
+        <button type="button" class="toolbar-btn toolbar-btn-primary" data-action="print">
+          Print / Save PDF
+        </button>
+      </div>
+    </div>
+  `;
+
   document.title = `${normalizeText(name)} | ${normalizeText(landscapeName)}`;
+  if (document.body) {
+    document.body.classList.toggle('presentation-mode', presentation);
+  }
   root.innerHTML = `
-    <div class="shell">
+    <div class="shell${presentation ? ' is-presentation' : ''}">
+      ${toolbarMarkup}
       <section class="hero">
         <div class="hero-top">
           <div class="hero-copy">
@@ -336,13 +430,49 @@ export const renderProject = (root, item, config) => {
           </div>
           <div class="hero-logo">${logoMarkup}</div>
         </div>
-        ${descriptionMarkup}
-        ${statsMarkup}
+        <div class="hero-body">
+          <div class="hero-details">
+            ${descriptionMarkup}
+            ${statsMarkup}
+          </div>
+          ${qrCardMarkup}
+        </div>
       </section>
       ${sectionsMarkup}
       <footer class="footer-card">Powered by <a href="${escapeHtml(sanitizeUrl(config.url))}">${escapeHtml(landscapeName)}</a></footer>
     </div>
   `;
+
+  const shell = root.querySelector('.shell');
+  const toggleBtn = root.querySelector('[data-action="toggle-presentation"]');
+  if (toggleBtn && shell) {
+    toggleBtn.addEventListener('click', () => {
+      const next = !shell.classList.contains('is-presentation');
+      shell.classList.toggle('is-presentation', next);
+      if (document.body) {
+        document.body.classList.toggle('presentation-mode', next);
+      }
+      toggleBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+      toggleBtn.textContent = next ? 'Standard view' : 'Presentation view';
+
+      const nextUrl = new URL(window.location.href);
+      if (next) {
+        nextUrl.searchParams.set('presentation', '1');
+      } else {
+        nextUrl.searchParams.delete('presentation');
+      }
+      window.history.replaceState(null, '', nextUrl.toString());
+    });
+  }
+
+  const printBtn = root.querySelector('[data-action="print"]');
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      if (typeof window.print === 'function') {
+        window.print();
+      }
+    });
+  }
 };
 
 /**

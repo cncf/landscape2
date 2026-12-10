@@ -395,9 +395,10 @@ pub async fn build(args: &BuildArgs) -> Result<()> {
         &args.output_dir,
     )?;
     render_embed_item_html(&settings.colors, &args.output_dir)?;
+    let kiosk_url = api::site_url(&settings.url, settings.base_path.as_deref());
     render_kiosk_html(
         &settings.foundation,
-        &settings.url,
+        &kiosk_url,
         &settings.colors,
         settings.images.as_ref().and_then(|images| images.favicon.as_deref()),
         &args.output_dir,
