@@ -6,9 +6,24 @@ import { ActiveFilters, FilterCategory, LandscapeItem } from '../types';
 import getFoundationNameLabel from './getFoundationNameLabel';
 import getRepositoryLicenses from './getRepositoryLicenses';
 
+/** Returns the names of items that belong to the foundation (have a maturity level). */
+export const getFoundationProjectNames = (items: readonly LandscapeItem[]): Set<string> =>
+  new Set(items.filter((i) => !isUndefined(i.maturity)).map((i) => i.name));
+
+/** Returns true when the item's `parent_project` refers to a foundation project. */
+export const isFoundationSubproject = (item: LandscapeItem, foundationProjectNames: ReadonlySet<string>): boolean =>
+  Boolean(item.parent_project && foundationProjectNames.has(item.parent_project));
+
 /** Returns the items that match every active filter (all of them when no filter is active). */
-const filterData = <T extends LandscapeItem>(items: T[], activeFilters: ActiveFilters): T[] => {
+const filterData = <T extends LandscapeItem>(
+  items: T[],
+  activeFilters: ActiveFilters,
+  allItems: readonly LandscapeItem[] = items
+): T[] => {
   if (Object.keys(activeFilters).length > 0) {
+    const foundationProjectNames = activeFilters[FilterCategory.Maturity]
+      ? getFoundationProjectNames(allItems)
+      : undefined;
     const filteredItems: T[] = items.filter((item: T) => {
       // Filter Extra
       if (activeFilters[FilterCategory.Extra]) {
@@ -106,17 +121,15 @@ const filterData = <T extends LandscapeItem>(items: T[], activeFilters: ActiveFi
 
       //  Maturity filter
       if (activeFilters[FilterCategory.Maturity]) {
-        if (
-          isUndefined(item.maturity) &&
-          !activeFilters[FilterCategory.Maturity].includes(`non-${getFoundationNameLabel(FOUNDATION)}`)
-        ) {
-          return false;
-        } else {
-          if (!isUndefined(item.maturity)) {
-            if (!activeFilters[FilterCategory.Maturity].includes(item.maturity)) {
-              return false;
-            }
+        if (isUndefined(item.maturity)) {
+          const isNonFoundationSelected = activeFilters[FilterCategory.Maturity].includes(
+            `non-${getFoundationNameLabel(FOUNDATION)}`
+          );
+          if (!isNonFoundationSelected || isFoundationSubproject(item, foundationProjectNames!)) {
+            return false;
           }
+        } else if (!activeFilters[FilterCategory.Maturity].includes(item.maturity)) {
+          return false;
         }
       }
 

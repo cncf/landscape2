@@ -313,6 +313,10 @@ pub mod base {
         #[serde(skip_serializing_if = "Option::is_none")]
         pub oss: Option<bool>,
 
+        /// Name of the parent project.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub parent_project: Option<String>,
+
         /// Technical Advisory Groups (TAG) the item is associated to.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub tag: Option<Vec<String>>,
@@ -330,6 +334,7 @@ pub mod base {
                 featured: data_item.featured.clone(),
                 maturity: data_item.maturity.clone(),
                 oss: data_item.oss,
+                parent_project: data_item.parent_project.clone(),
                 tag: data_item.tag.clone(),
             }
         }

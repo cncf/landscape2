@@ -631,7 +631,7 @@ export class ItemsDataGetter {
     const allGroupedItems = this.getGroupedData();
     // Filter only the active group
     const filteredItems = !isEmpty(input)
-      ? filterData(allGroupedItems[activeGroup], input)
+      ? filterData(allGroupedItems[activeGroup], input, allGroupedItems[ALL_OPTION])
       : allGroupedItems[activeGroup];
     const groupedItems = { ...allGroupedItems, [activeGroup]: filteredItems };
 

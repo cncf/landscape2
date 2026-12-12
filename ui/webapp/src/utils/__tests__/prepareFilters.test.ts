@@ -169,6 +169,16 @@ describe('prepareFilters', () => {
       { name: 'Runtime', value: 'runtime' },
     ]);
   });
+
+  it('excludes subprojects of foundation projects from itemsWithoutMaturity', () => {
+    const parent = createItem({ maturity: 'graduated', name: 'Kubernetes' });
+    const subproject = createItem({ name: 'kind', parent_project: 'Kubernetes' });
+    const unresolved = createItem({ name: 'orphan', parent_project: 'MissingParent' });
+
+    expect(prepareFilters([parent, subproject], ALL_OPTION).options.itemsWithoutMaturity).toBe(false);
+    expect(prepareFilters([subproject], 'group', [parent, subproject]).options.itemsWithoutMaturity).toBe(false);
+    expect(prepareFilters([parent, subproject, unresolved], ALL_OPTION).options.itemsWithoutMaturity).toBe(true);
+  });
 });
 
 // Helpers.

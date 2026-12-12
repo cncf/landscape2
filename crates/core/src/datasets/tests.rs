@@ -509,6 +509,7 @@ fn test_base_item_from_copies_data_item_fields() {
         }),
         maturity: Some("graduated".to_string()),
         oss: Some(true),
+        parent_project: Some("Parent".to_string()),
         tag: Some(vec!["tag1".to_string()]),
         ..Default::default()
     };
@@ -534,9 +535,18 @@ fn test_base_item_from_copies_data_item_fields() {
         }),
         maturity: Some("graduated".to_string()),
         oss: Some(true),
+        parent_project: Some("Parent".to_string()),
         tag: Some(vec!["tag1".to_string()]),
     };
     pretty_assertions::assert_eq!(item, expected_item);
+}
+
+#[test]
+fn test_base_item_serialization_omits_parent_project_when_none() {
+    let item = base::Item::from(&item("id", "Category 1", "Subcategory 1"));
+    let value = serde_json::to_value(&item).unwrap();
+
+    assert_eq!(value.get("parent_project"), None);
 }
 
 #[test]
