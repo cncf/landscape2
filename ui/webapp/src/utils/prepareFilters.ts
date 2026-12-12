@@ -1,8 +1,10 @@
 import { capitalizeFirstLetter, formatTAGName } from 'common';
 import isUndefined from 'lodash/isUndefined';
 
+import { ALL_OPTION } from '../data';
 import { FilterCategory, FilterSection, LandscapeItem } from '../types';
 import checkIfCategoryInGroup from './checkIfCategoryInGroup';
+import { getFoundationProjectNames, isFoundationSubproject } from './filterData';
 import getRepositoryLicenses from './getRepositoryLicenses';
 import itemsDataGetter from './itemsDataGetter';
 
@@ -25,8 +27,9 @@ const getFiltersPerGroup = () => {
   const groups: FiltersPerGroup = {};
 
   const groupedItems = itemsDataGetter.getGroupedData();
+  const allItems = groupedItems[ALL_OPTION];
   Object.keys(groupedItems).forEach((group: string) => {
-    groups[group] = { ...prepareFilters(groupedItems[group], group) };
+    groups[group] = { ...prepareFilters(groupedItems[group], group, allItems ?? groupedItems[group]) };
   });
 
   return groups;
@@ -38,10 +41,16 @@ const getFiltersPerGroup = () => {
  *
  * @param items - Items of the group
  * @param group - Normalized name of the group, whose categories limit the Category section
+ * @param allItems - All landscape items across groups (defaults to `items`) for resolving parent projects
  * @returns The filter sections and options
  */
-export const prepareFilters = (items: LandscapeItem[], group: string): PreparedFilters => {
+export const prepareFilters = (
+  items: LandscapeItem[],
+  group: string,
+  allItems: readonly LandscapeItem[] = items
+): PreparedFilters => {
   const filters: FilterSection[] = [];
+  const foundationProjectNames = getFoundationProjectNames(allItems);
 
   const maturityTypes: string[] = [];
   const tags: string[] = [];
@@ -58,7 +67,7 @@ export const prepareFilters = (items: LandscapeItem[], group: string): PreparedF
   items.forEach((i: LandscapeItem) => {
     if (i.maturity) {
       maturityTypes.push(i.maturity);
-    } else {
+    } else if (!isFoundationSubproject(i, foundationProjectNames)) {
       itemsWithoutMaturity = true;
     }
 

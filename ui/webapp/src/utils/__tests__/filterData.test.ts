@@ -123,6 +123,37 @@ describe('filterData', () => {
 
     expect(ids(filterData(items, activeFilters))).toEqual(['both']);
   });
+
+  it('excludes subprojects of foundation projects from the non-foundation filter', async () => {
+    const { FOUNDATION } = await import('../../data');
+    const nonFoundation = `non-${getFoundationNameLabel(FOUNDATION)}`;
+    const items = [
+      createItem({ id: 'k8s', maturity: 'graduated', name: 'Kubernetes' }),
+      createItem({ id: 'kind', name: 'kind', parent_project: 'Kubernetes' }),
+      createItem({ id: 'vendor', name: 'VendorTool' }),
+      createItem({ id: 'vendor-sub', name: 'VendorSub', parent_project: 'VendorTool' }),
+      createItem({ id: 'unresolved-sub', name: 'OrphanSub', parent_project: 'MissingParent' }),
+    ];
+
+    expect(ids(filterData(items, { [FilterCategory.Maturity]: [nonFoundation] }))).toEqual([
+      'vendor',
+      'vendor-sub',
+      'unresolved-sub',
+    ]);
+    expect(ids(filterData(items, { [FilterCategory.Maturity]: ['graduated'] }))).toEqual(['k8s']);
+  });
+
+  it('resolves foundation parent projects across groups when allItems is provided', async () => {
+    const { FOUNDATION } = await import('../../data');
+    const nonFoundation = `non-${getFoundationNameLabel(FOUNDATION)}`;
+    const groupItems = [
+      createItem({ id: 'kind', name: 'kind', parent_project: 'Kubernetes' }),
+      createItem({ id: 'plain', name: 'Plain' }),
+    ];
+    const allItems = [...groupItems, createItem({ id: 'k8s', maturity: 'graduated', name: 'Kubernetes' })];
+
+    expect(ids(filterData(groupItems, { [FilterCategory.Maturity]: [nonFoundation] }, allItems))).toEqual(['plain']);
+  });
 });
 
 // Helpers.

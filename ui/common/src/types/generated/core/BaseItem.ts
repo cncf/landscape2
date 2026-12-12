@@ -43,6 +43,10 @@ maturity?: string,
  */
 oss?: boolean, 
 /**
+ * Name of the parent project.
+ */
+parent_project?: string,
+/**
  * Technical Advisory Groups (TAG) the item is associated to.
  */
 tag?: Array<string>, };
