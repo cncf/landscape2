@@ -34,8 +34,9 @@ updates:
     directory: "/"
     patterns:
       - "*"
-    # dist regenerates release.yml (`dist generate`), so its actions are
-    # updated by bumping cargo-dist-version in dist-workspace.toml instead
+    # dist regenerates release.yml (`dist generate`), so its action pins are
+    # maintained in dist-workspace.toml ([dist.github-action-commits]) and
+    # .github/build-setup.yml instead
     exclude-paths:
       - ".github/workflows/release.yml"
     multi-ecosystem-group: "infra"
