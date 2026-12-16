@@ -14,6 +14,7 @@ permissions: {}
 jobs:
   publish-homebrew-formula:
     runs-on: ubuntu-latest
+    environment: homebrew
     env:
       COMMIT_AUTHOR_EMAIL: landscape2@landscape2.io
       COMMIT_AUTHOR_NAME: landscape2
