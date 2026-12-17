@@ -6,8 +6,7 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
+permissions: {}
 
 # A new push to a pull request cancels its running checks; merge queue runs
 # are never cancelled
@@ -15,37 +14,45 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# When Dependabot bumps action pins here, keep .github/build-setup.yml
+# (rust-toolchain, setup-node, install-action) and dist-workspace.toml
+# (upload-artifact) in sync, then run `dist generate`
 jobs:
   coverage-rust:
     runs-on:
       labels: ubuntu-latest-8-cores
+    timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.99.1
           components: llvm-tools-preview
       # llvm-cov builds instrumented artifacts, so they get their own cache
       - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-directories: target-wasm
           key: coverage
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: yarn
           cache-dependency-path: ui/*/yarn.lock
       # keep wasm-pack version in sync: ci.yml, .github/build-setup.yml, crates/cli/Dockerfile
       - name: Install wasm-pack
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: wasm-pack@0.15.1
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-llvm-cov
       # Only host builds are instrumented: the cli build script runs wasm-pack,
@@ -61,7 +68,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload coverage report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-rust
           path: lcov.info
@@ -69,27 +76,32 @@ jobs:
   lint-and-test-cli-tool:
     runs-on:
       labels: ubuntu-latest-8-cores
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.99.1
           components: clippy, rustfmt
       - name: Setup Rust cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-directories: target-wasm
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: yarn
           cache-dependency-path: ui/*/yarn.lock
       # keep wasm-pack version in sync: ci.yml, .github/build-setup.yml, crates/cli/Dockerfile
       - name: Install wasm-pack
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: wasm-pack@0.15.1
       - name: Run clippy
@@ -105,6 +117,9 @@ jobs:
   lint-and-test-ui:
     runs-on:
       labels: ubuntu-latest-8-cores
+    timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       NODE_OPTIONS: --max_old_space_size=4096
     strategy:
@@ -113,9 +128,11 @@ jobs:
         package: [common, embed, embed-item, webapp]
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: yarn
@@ -135,14 +152,14 @@ jobs:
       # The webapp imports the generated wasm bindings, so tsc and Vitest need them
       - name: Setup Rust
         if: matrix.package == 'webapp'
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.99.1
           targets: wasm32-unknown-unknown
       # keep wasm-pack version in sync: ci.yml, .github/build-setup.yml, crates/cli/Dockerfile
       - name: Install wasm-pack
         if: matrix.package == 'webapp'
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: wasm-pack@0.15.1
       - name: Build wasm bindings
@@ -178,16 +195,21 @@ jobs:
           const summary = [`### ui/${process.env.PACKAGE} coverage`, "", "| Metric | Covered | % |", "| --- | --- | --- |", ...rows];
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.join("\n")}\n`);
       - name: Upload coverage report
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-ui-${{ matrix.package }}
           path: ui/${{ matrix.package }}/coverage/lcov.info
 
   lint-repo:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Run shellcheck
         run: shellcheck scripts/*.sh
       # keep cargo-dist version in sync: ci.yml, dist-workspace.toml

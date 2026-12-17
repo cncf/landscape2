@@ -1,15 +1,19 @@
+# Dependabot doesn't scan this file; keep action pins in sync with
+# .github/workflows/ci.yml, then run `dist generate` to update release.yml
 - name: Setup Rust
-  uses: dtolnay/rust-toolchain@master
+  uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
   with:
     toolchain: 1.99.1
     targets: wasm32-unknown-unknown
 - name: Setup Node
-  uses: actions/setup-node@v7
+  uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
   with:
     node-version: 26
+    # Explicitly disable package-manager caching in release builds (zizmor cache-poisoning)
+    package-manager-cache: false
 # keep wasm-pack version in sync: ci.yml, .github/build-setup.yml, crates/cli/Dockerfile
 - name: Install wasm-pack
-  uses: taiki-e/install-action@v2
+  uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
   with:
     tool: wasm-pack@0.15.1
 # aws-lc-sys (pulled in by the AWS SDK) needs NASM on x86_64 Windows unless it
